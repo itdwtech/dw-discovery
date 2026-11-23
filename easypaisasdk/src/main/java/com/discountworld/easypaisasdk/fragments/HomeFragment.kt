@@ -573,37 +573,49 @@ class HomeFragment : Fragment() {
         if (_binding == null) return
 
         val dialog = Dialog(requireContext(), R.style.DwDiscovery_CenterDialogTheme)
-
         val dialogBinding = DwDiscoveryBottomSheetCityBinding.inflate(layoutInflater)
-
         dialog.setContentView(dialogBinding.root)
-
         dialog.window?.setGravity(Gravity.CENTER)
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
-        dialogBinding.rvAllCities.layoutManager =
-            LinearLayoutManager(requireContext())
+        dialogBinding.rvAllCities.layoutManager = LinearLayoutManager(requireContext())
 
         CoroutineTask.ioThenMain({
-
             repository.getListOfCities(false)
-
         }, { cities ->
-
-            // Fragment's own view may be gone even though the dialog is separate;
-            // guard before touching fragment state (cityId, cityAdapter, setupBrands, etc.)
             if (!cities.isNullOrEmpty()) {
                 val sortedCities = cities.sortedBy { it.sortOrder }
-                dialogBinding.rvAllCities.adapter = CitiesAdapter(sortedCities, selectedCityId = cityId){ city ->
+                val citiesAdapter = CitiesAdapter(sortedCities, selectedCityId = cityId) { city ->
                     if (_binding != null) {
                         cityId = city.id
                         cityAdapter?.setSelectedCity(cityId)
+                        val index = sortedCities.indexOfFirst { it.id == city.id }
+                        if (index >= 0) {
+                            binding.rcyCities.smoothScrollToPosition(index)
+                        }
                         setupBrands()
                         setupVendorsList()
                     }
                     dialog.dismiss()
                 }
-            }
+                dialogBinding.rvAllCities.adapter = citiesAdapter
 
+                dialogBinding.search.addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                        val query = s?.toString()?.trim() ?: ""
+                        val filteredList = if (query.isEmpty()) {
+                            sortedCities
+                        } else {
+                            sortedCities.filter { it.name.contains(query, ignoreCase = true) }
+                        }
+                        citiesAdapter.updateList(filteredList)
+                    }
+
+                    override fun afterTextChanged(s: Editable?) {}
+                })
+            }
         })
 
         val divider = DividerItemDecoration(

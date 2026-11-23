@@ -9,7 +9,7 @@ import com.discountworld.discovery.City
 import com.discountworld.easypaisasdk.databinding.DwDiscoveryItemCitiesBinding
 
 class CitiesAdapter(
-    private val cities: List<City>,
+    private var cities: List<City>,
     private val selectedCityId: Long?,
     private val onCityClick: (City) -> Unit
 ) : RecyclerView.Adapter<CitiesAdapter.CityViewHolder>() {
@@ -44,4 +44,9 @@ class CitiesAdapter(
     }
 
     override fun getItemCount() = cities.size
+
+    fun updateList(newCities: List<City>) {
+        this.cities = newCities
+        notifyDataSetChanged()
+    }
 }
