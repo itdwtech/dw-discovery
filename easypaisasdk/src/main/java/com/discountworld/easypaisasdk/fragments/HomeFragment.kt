@@ -481,7 +481,7 @@ class HomeFragment : Fragment() {
                 findNavController().navigate(action)
             }
         } else {
-            binding.txtTitle.text = "No Data"
+            binding.txtTitle.text = ""
             binding.txtSubtitle.text = ""
             binding.imgBanner.setImageDrawable(com.discountworld.easypaisasdk.utils.getShimmerDrawable())
         }

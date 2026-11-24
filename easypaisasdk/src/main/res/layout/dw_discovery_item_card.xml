@@ -4,6 +4,7 @@
     android:layout_height="wrap_content"
     android:layout_marginTop="10dp"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:backgroundTint="@color/dw_discovery_white"
     android:background="@drawable/dw_discovery_rounded_bg">
 
@@ -49,7 +50,7 @@
         android:layout_marginStart="10dp"
         android:layout_marginTop="6dp"
         android:textColor="@color/dw_discovery_black"
-        android:text="@string/dw_discovery_terms_applied"
+        tools:text="@string/dw_discovery_terms_applied"
         android:textSize="14sp"
         android:textStyle="normal"
         app:layout_constraintStart_toEndOf="@+id/bankCardImage"

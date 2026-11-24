@@ -1,6 +1,7 @@
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@color/dw_discovery_white"
@@ -34,7 +35,7 @@
                 android:id="@+id/tvName"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Tim Hortons - F9"
+                tools:text="Tim Hortons - F9"
                 android:textColor="@color/dw_discovery_black"
                 android:textStyle="bold"
                 android:textSize="16sp"/>
@@ -43,7 +44,7 @@
                 android:id="@+id/tvAddress"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Randhawa Tower, Jinnah Avenue, F-9, Islamabad, Pakistan."
+                tools:text="Randhawa Tower, Jinnah Avenue, F-9, Islamabad, Pakistan."
                 android:textSize="13sp"
                 android:textColor="#666666"/>
         </LinearLayout>

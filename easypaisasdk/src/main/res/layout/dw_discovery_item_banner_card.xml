@@ -1,6 +1,7 @@
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     app:cardBackgroundColor="@color/dw_discovery_white"
@@ -49,7 +50,7 @@
                 android:id="@+id/txtTerms"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/dw_discovery_terms_applied"
+                tools:text="@string/dw_discovery_terms_applied"
                 android:textColor="@color/dw_discovery_green"
                 android:textSize="12sp"/>
         </LinearLayout>

@@ -36,8 +36,9 @@ class OutletsAdapter(
             tvName.text = store.name
             tvAddress.text = store.address
             Glide.with(holder.binding.root.context)
-                .load(brandUrl)
-                .placeholder(R.drawable.dw_discovery_ic_outlets)
+                .load(brandUrl.takeIf { it.isNotEmpty() })
+                .placeholder(com.discountworld.easypaisasdk.utils.getShimmerDrawable())
+                .error(R.drawable.dw_discovery_ic_outlets)
                 .into(imgLogo)
         }
 
