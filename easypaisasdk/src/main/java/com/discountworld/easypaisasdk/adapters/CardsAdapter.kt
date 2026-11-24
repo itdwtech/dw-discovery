@@ -50,7 +50,7 @@ class CardsAdapter(private var list: List<CardDiscount>) :
 
             Glide.with(root.context)
                 .load(imageUrl?.takeIf { it.isNotEmpty() })
-                .placeholder(com.discountworld.easypaisasdk.utils.getShimmerDrawable())
+                .placeholder(R.drawable.dw_discovery_ic_bank_card)
                 .error(R.drawable.dw_discovery_ic_bank_card)
                 .into(bankCardImage)
         }
