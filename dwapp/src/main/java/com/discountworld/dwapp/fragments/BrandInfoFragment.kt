@@ -60,6 +60,16 @@ class BrandInfoFragment : Fragment() {
         // IMPORTANT: osmdroid configuration MUST be loaded BEFORE inflating the layout!
         val ctx = requireContext().applicationContext
         Configuration.getInstance().userAgentValue = "DiscountWorldApp/1.3.8"
+        
+        // Prevent osmdroid from trying to write to external storage (which causes crashes on Android 10+)
+        val basePath = java.io.File(ctx.cacheDir.absolutePath, "osmdroid")
+        basePath.mkdirs()
+        Configuration.getInstance().osmdroidBasePath = basePath
+        
+        val tileCache = java.io.File(Configuration.getInstance().osmdroidBasePath.absolutePath, "tile")
+        tileCache.mkdirs()
+        Configuration.getInstance().osmdroidTileCache = tileCache
+
         Configuration.getInstance().load(ctx, ctx.getSharedPreferences("osm_prefs", Context.MODE_PRIVATE))
 
         _binding = FragmentBrandInfoBinding.inflate(inflater, container, false)
