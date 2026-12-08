@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -34,15 +33,15 @@ import com.discountworld.dwapp.utils.makeDraggable
 import com.discountworld.dwapp.utils.makeSupportCall
 import com.discountworld.dwapp.viewmodels.LocationsUiState
 import com.discountworld.dwapp.viewmodels.LocationsViewModel
-import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.XYTileSource
-import org.osmdroid.util.BoundingBox
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
-import org.osmdroid.util.MapTileIndex
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.infowindow.InfoWindow
+import android.graphics.drawable.BitmapDrawable
+import kotlinx.coroutines.launch
 
 class LocationsFragment : Fragment() {
 
@@ -57,26 +56,6 @@ class LocationsFragment : Fragment() {
     private var selectedCityId: Long = 1L
     private var selectedCategoryId: Long? = null
 
-    private val customTileSource = object : XYTileSource(
-        "CartoVoyager",
-        0,
-        19,
-        256,
-        ".png",
-        arrayOf(
-            "https://a.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://b.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://c.basemaps.cartocdn.com/rastertiles/voyager/"
-        )
-    ) {
-        override fun getTileURLString(pMapTileIndex: Long): String {
-            val z = MapTileIndex.getZoom(pMapTileIndex)
-            val x = MapTileIndex.getX(pMapTileIndex)
-            val y = MapTileIndex.getY(pMapTileIndex)
-            return "${baseUrl}$z/$x/$y$mImageFilenameEnding"
-        }
-    }
-
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -89,24 +68,20 @@ class LocationsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val ctx = requireContext()
-        Configuration.getInstance().userAgentValue = "${ctx.packageName}/1.3.8"
-        Configuration.getInstance().load(
-            ctx,
-            ctx.getSharedPreferences("osm_prefs", Context.MODE_PRIVATE)
-        )
+        Configuration.getInstance().userAgentValue = "com.discountworld.dwapp"
+        Configuration.getInstance().load(requireContext(), requireContext().getSharedPreferences("osm_prefs", Context.MODE_PRIVATE))
 
-        sessionManager = SessionManager(ctx)
+        sessionManager = SessionManager(requireContext())
         loadInitialCityAndCategories()
         observeViewModel()
 
         binding.fabCallClick.makeDraggable()
         binding.fabCallClick.setOnClickListener {
-            ctx.makeSupportCall()
+            requireContext().makeSupportCall()
         }
 
         mapView = binding.map
-        mapView?.setTileSource(customTileSource)
+        mapView?.setTileSource(TileSourceFactory.MAPNIK)
         mapView?.setMultiTouchControls(true)
 
         loadMapPins()
@@ -142,9 +117,7 @@ class LocationsFragment : Fragment() {
                 selectedCityId = savedCityId
             } else {
                 val cities = redemptionRepository.listCities()
-                val defaultCity = cities?.find { it.sortOrder == 1 }
-                    ?: cities?.minByOrNull { it.sortOrder }
-                    ?: cities?.firstOrNull()
+                val defaultCity = cities?.find { it.sortOrder == 1 } ?: cities?.minByOrNull { it.sortOrder } ?: cities?.firstOrNull()
                 defaultCity?.let {
                     selectedCityId = it.id
                     sessionManager.saveSelectedCityId(selectedCityId)
@@ -160,8 +133,7 @@ class LocationsFragment : Fragment() {
     }
 
     private fun setupCategoryRecyclerView(categories: List<RedemptionCategory>) {
-        binding.rvCategories.layoutManager =
-            LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+        binding.rvCategories.layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
         binding.rvCategories.adapter = LocationCategoryAdapter(categories) { category ->
             selectedCategoryId = category.id
             loadMapPins()
@@ -182,13 +154,11 @@ class LocationsFragment : Fragment() {
             val karachi = GeoPoint(24.8607, 67.0011)
             map.controller.setZoom(12.0)
             map.controller.animateTo(karachi)
-            map.invalidate()
             return
         }
 
         val defaultIconBitmap = createCustomPinWithImage(ctx, null)
         val defaultIcon = defaultIconBitmap?.let { BitmapDrawable(ctx.resources, it) }
-
         var minLat = Double.MAX_VALUE
         var maxLat = -Double.MAX_VALUE
         var minLon = Double.MAX_VALUE
@@ -196,26 +166,21 @@ class LocationsFragment : Fragment() {
 
         for (pin in pins) {
             val position = GeoPoint(pin.latitude, pin.longitude)
-            val title = if (pin.branchName.isNotEmpty()) {
-                "${pin.vendorTitle} - ${pin.branchName}"
-            } else {
-                pin.vendorTitle
-            }
+            val title = if (pin.branchName.isNotEmpty()) "${pin.vendorTitle} - ${pin.branchName}" else pin.vendorTitle
 
             val marker = Marker(map)
             marker.position = position
             marker.title = title
             marker.snippet = pin.address
-            defaultIcon?.let { marker.icon = it }
+
+            defaultIcon?.let {
+                marker.icon = it
+            }
 
             val customInfoWindow = object : InfoWindow(R.layout.item_map_info_window, map) {
                 override fun onOpen(item: Any?) {
                     val infoBinding = ItemMapInfoWindowBinding.bind(mView)
-                    val fullTitle = if (pin.branchName.isNotEmpty()) {
-                        "${pin.vendorTitle} ${pin.branchName}"
-                    } else {
-                        pin.vendorTitle
-                    }
+                    val fullTitle = if (pin.branchName.isNotEmpty()) "${pin.vendorTitle} ${pin.branchName}" else pin.vendorTitle
                     infoBinding.tvVendorTitle.text = fullTitle
                     infoBinding.tvAddress.text = pin.address
 
@@ -225,20 +190,16 @@ class LocationsFragment : Fragment() {
                             putLong("city_id", selectedCityId)
                         }
                         if (isAdded && findNavController().currentDestination?.id == R.id.nav_locations) {
-                            findNavController().navigate(
-                                R.id.action_nav_locations_to_nav_brand_detail,
-                                bundle
-                            )
+                            findNavController().navigate(R.id.action_nav_locations_to_nav_brand_detail, bundle)
                         }
                         close()
                     }
                 }
-
                 override fun onClose() {}
             }
-
             marker.infoWindow = customInfoWindow
             marker.relatedObject = pin
+
             map.overlays.add(marker)
 
             if (pin.latitude < minLat) minLat = pin.latitude
@@ -251,15 +212,12 @@ class LocationsFragment : Fragment() {
                     .asBitmap()
                     .load(pin.vendorLogoUrl.fixImageUrl())
                     .into(object : CustomTarget<Bitmap>() {
-                        override fun onResourceReady(
-                            resource: Bitmap,
-                            transition: Transition<in Bitmap>?
-                        ) {
-                            if (!isAdded || _binding == null || mapView == null) return
+                        override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
                             val customPinWithLogo = createCustomPinWithImage(ctx, resource)
                             customPinWithLogo?.let {
-                                marker.icon = BitmapDrawable(ctx.resources, it)
-                                mapView?.invalidate()
+                                val drawableIcon = BitmapDrawable(ctx.resources, it)
+                                marker.icon = drawableIcon
+                                map.invalidate()
                             }
                         }
 
@@ -369,12 +327,7 @@ class LocationsFragment : Fragment() {
             addCircle(diameter / 2f, diameter / 2f, targetRadius, Path.Direction.CW)
         }
         circleCanvas.clipPath(clipPath)
-        circleCanvas.drawBitmap(
-            scaled,
-            0f,
-            0f,
-            Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        )
+        circleCanvas.drawBitmap(scaled, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
 
         canvas.drawBitmap(circularBitmap, centerX - targetRadius, centerY - targetRadius, null)
     }
@@ -389,8 +342,6 @@ class LocationsFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
-        mapView?.onDetach()
-        mapView = null
         _binding = null
     }
 }
