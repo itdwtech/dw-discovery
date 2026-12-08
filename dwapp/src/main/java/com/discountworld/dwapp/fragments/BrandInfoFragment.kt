@@ -83,8 +83,8 @@ class BrandInfoFragment : Fragment() {
 
         setupClickListeners()
         
+        Configuration.getInstance().userAgentValue = "com.discountworld.dwapp"
         Configuration.getInstance().load(requireContext(), requireContext().getSharedPreferences("osm_prefs", Context.MODE_PRIVATE))
-        Configuration.getInstance().userAgentValue = requireContext().packageName
         
         mapView = binding.mapInfoFragment
         mapView?.setTileSource(TileSourceFactory.MAPNIK)
