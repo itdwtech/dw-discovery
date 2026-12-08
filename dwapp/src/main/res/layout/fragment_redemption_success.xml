@@ -68,7 +68,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:padding="@dimen/_14sdp"
-                        android:src="@drawable/ic_gift_box" />
+                        android:src="@drawable/ic_congratulation_box" />
                 </com.google.android.material.card.MaterialCardView>
 
                 <TextView
@@ -199,7 +199,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
                                 android:padding="@dimen/_8sdp"
-                                android:src="@drawable/ic_globe" />
+                                android:src="@drawable/ic_website" />
                         </com.google.android.material.card.MaterialCardView>
 
                         <TextView
@@ -264,13 +264,14 @@
                 android:id="@+id/tvTcDisclaimer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/_16sdp"
+                android:layout_marginTop="@dimen/_50sdp"
+                android:layout_marginBottom="@dimen/_16sdp"
                 android:gravity="center"
-                android:visibility="gone"
                 android:paddingHorizontal="@dimen/_24sdp"
-                android:text="T&amp;Cs applied, for more information please call the helpline number"
-                android:textColor="@color/gray_text"
-                android:textSize="@dimen/_10ssp" />
+                android:text="T&amp;Cs applied for more information\nplease call the helpline number"
+                android:textColor="@color/black"
+                android:textStyle="bold"
+                android:textSize="@dimen/_12ssp" />
 
         </LinearLayout>
     </ScrollView>

@@ -33,19 +33,17 @@ import com.discountworld.dwapp.utils.makeDraggable
 import com.discountworld.dwapp.utils.makeSupportCall
 import com.discountworld.dwapp.viewmodels.LocationsUiState
 import com.discountworld.dwapp.viewmodels.LocationsViewModel
-import com.google.android.gms.maps.CameraUpdateFactory
-import com.google.android.gms.maps.GoogleMap
-import com.google.android.gms.maps.OnMapReadyCallback
-import com.google.android.gms.maps.SupportMapFragment
-import com.google.android.gms.maps.model.BitmapDescriptor
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
-import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.LatLngBounds
-import com.google.android.gms.maps.model.Marker
-import com.google.android.gms.maps.model.MarkerOptions
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.infowindow.InfoWindow
+import android.graphics.drawable.BitmapDrawable
 import kotlinx.coroutines.launch
 
-class LocationsFragment : Fragment(), OnMapReadyCallback {
+class LocationsFragment : Fragment() {
 
     private var _binding: FragmentLocationsBinding? = null
     private val binding get() = _binding!!
@@ -53,7 +51,7 @@ class LocationsFragment : Fragment(), OnMapReadyCallback {
     private val viewModel: LocationsViewModel by viewModels()
     private val redemptionRepository = RedemptionRepository()
     private lateinit var sessionManager: SessionManager
-    private var googleMap: GoogleMap? = null
+    private var mapView: MapView? = null
 
     private var selectedCityId: Long = 1L
     private var selectedCategoryId: Long? = null
@@ -70,6 +68,8 @@ class LocationsFragment : Fragment(), OnMapReadyCallback {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        Configuration.getInstance().load(requireContext(), requireContext().getSharedPreferences("osm_prefs", Context.MODE_PRIVATE))
+        
         sessionManager = SessionManager(requireContext())
         loadInitialCityAndCategories()
         observeViewModel()
@@ -79,8 +79,21 @@ class LocationsFragment : Fragment(), OnMapReadyCallback {
             requireContext().makeSupportCall()
         }
 
-        val mapFragment = childFragmentManager.findFragmentById(R.id.map) as SupportMapFragment
-        mapFragment.getMapAsync(this)
+        mapView = binding.map
+        mapView?.setTileSource(TileSourceFactory.MAPNIK)
+        mapView?.setMultiTouchControls(true)
+        
+        loadMapPins()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        mapView?.onResume()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        mapView?.onPause()
     }
 
     private fun observeViewModel() {
@@ -126,80 +139,72 @@ class LocationsFragment : Fragment(), OnMapReadyCallback {
         }
     }
 
-    override fun onMapReady(map: GoogleMap) {
-        googleMap = map
-        googleMap?.uiSettings?.isZoomControlsEnabled = true
-
-        setupCustomInfoWindow(map)
-        loadMapPins()
-    }
-
-    private fun setupCustomInfoWindow(map: GoogleMap) {
-        map.setInfoWindowAdapter(object : GoogleMap.InfoWindowAdapter {
-            override fun getInfoWindow(marker: Marker): View? {
-                val pin = marker.tag as? RedemptionMapPin ?: return null
-                val ctx = context ?: return null
-                val infoWindowBinding = ItemMapInfoWindowBinding.inflate(LayoutInflater.from(ctx))
-
-                val fullTitle = if (pin.branchName.isNotEmpty()) "${pin.vendorTitle} ${pin.branchName}" else pin.vendorTitle
-                infoWindowBinding.tvVendorTitle.text = fullTitle
-                infoWindowBinding.tvAddress.text = pin.address
-
-                return infoWindowBinding.root
-            }
-
-            override fun getInfoContents(marker: Marker): View? = null
-        })
-
-        map.setOnInfoWindowClickListener { marker ->
-            val pin = marker.tag as? RedemptionMapPin
-            if (pin != null) {
-                val bundle = Bundle().apply {
-                    putLong("vendor_id", pin.vendorId)
-                    putLong("city_id", selectedCityId)
-                }
-                if (isAdded && findNavController().currentDestination?.id == R.id.nav_locations) {
-                    findNavController().navigate(R.id.action_nav_locations_to_nav_brand_detail, bundle)
-                }
-            }
-        }
-    }
-
     private fun loadMapPins() {
         viewModel.loadMapPins(selectedCityId, selectedCategoryId)
     }
 
     private fun renderMapPins(pins: List<RedemptionMapPin>) {
-        val map = googleMap ?: return
+        val map = mapView ?: return
         val ctx = context ?: return
 
-        map.clear()
+        map.overlays.removeAll { it is Marker }
 
         if (pins.isEmpty()) {
-            val karachi = LatLng(24.8607, 67.0011)
-            map.moveCamera(CameraUpdateFactory.newLatLngZoom(karachi, 12f))
+            val karachi = GeoPoint(24.8607, 67.0011)
+            map.controller.setZoom(12.0)
+            map.controller.animateTo(karachi)
             return
         }
 
-        val defaultIcon = createCustomPinWithImage(ctx, null)
-        val builder = LatLngBounds.Builder()
-
+        val defaultIconBitmap = createCustomPinWithImage(ctx, null)
+        val defaultIcon = defaultIconBitmap?.let { BitmapDrawable(ctx.resources, it) }
+        var minLat = Double.MAX_VALUE
+        var maxLat = -Double.MAX_VALUE
+        var minLon = Double.MAX_VALUE
+        var maxLon = -Double.MAX_VALUE
+        
         for (pin in pins) {
-            val position = LatLng(pin.latitude, pin.longitude)
+            val position = GeoPoint(pin.latitude, pin.longitude)
             val title = if (pin.branchName.isNotEmpty()) "${pin.vendorTitle} - ${pin.branchName}" else pin.vendorTitle
 
-            val markerOptions = MarkerOptions()
-                .position(position)
-                .title(title)
-                .snippet(pin.address)
-
+            val marker = Marker(map)
+            marker.position = position
+            marker.title = title
+            marker.snippet = pin.address
+            
             defaultIcon?.let {
-                markerOptions.icon(it)
+                marker.icon = it
             }
 
-            val marker = map.addMarker(markerOptions)
-            marker?.tag = pin
-            builder.include(position)
+            val customInfoWindow = object : InfoWindow(R.layout.item_map_info_window, map) {
+                override fun onOpen(item: Any?) {
+                    val infoBinding = ItemMapInfoWindowBinding.bind(mView)
+                    val fullTitle = if (pin.branchName.isNotEmpty()) "${pin.vendorTitle} ${pin.branchName}" else pin.vendorTitle
+                    infoBinding.tvVendorTitle.text = fullTitle
+                    infoBinding.tvAddress.text = pin.address
+
+                    mView.setOnClickListener {
+                        val bundle = Bundle().apply {
+                            putLong("vendor_id", pin.vendorId)
+                            putLong("city_id", selectedCityId)
+                        }
+                        if (isAdded && findNavController().currentDestination?.id == R.id.nav_locations) {
+                            findNavController().navigate(R.id.action_nav_locations_to_nav_brand_detail, bundle)
+                        }
+                        close()
+                    }
+                }
+                override fun onClose() {}
+            }
+            marker.infoWindow = customInfoWindow
+            marker.relatedObject = pin
+
+            map.overlays.add(marker)
+
+            if (pin.latitude < minLat) minLat = pin.latitude
+            if (pin.latitude > maxLat) maxLat = pin.latitude
+            if (pin.longitude < minLon) minLon = pin.longitude
+            if (pin.longitude > maxLon) maxLon = pin.longitude
 
             if (pin.vendorLogoUrl.isNotEmpty()) {
                 Glide.with(ctx)
@@ -209,7 +214,9 @@ class LocationsFragment : Fragment(), OnMapReadyCallback {
                         override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
                             val customPinWithLogo = createCustomPinWithImage(ctx, resource)
                             customPinWithLogo?.let {
-                                marker?.setIcon(it)
+                                val drawableIcon = BitmapDrawable(ctx.resources, it)
+                                marker.icon = drawableIcon
+                                map.invalidate()
                             }
                         }
 
@@ -219,19 +226,21 @@ class LocationsFragment : Fragment(), OnMapReadyCallback {
         }
 
         if (pins.size == 1) {
-            map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(pins[0].latitude, pins[0].longitude), 14f))
+            map.controller.setZoom(14.0)
+            map.controller.animateTo(GeoPoint(pins[0].latitude, pins[0].longitude))
         } else {
             try {
-                val bounds = builder.build()
-                val padding = 120
-                map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, padding))
+                val boundingBox = BoundingBox(maxLat, maxLon, minLat, minLon)
+                map.zoomToBoundingBox(boundingBox, false)
             } catch (_: Exception) {
-                map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(pins[0].latitude, pins[0].longitude), 12f))
+                map.controller.setZoom(12.0)
+                map.controller.animateTo(GeoPoint(pins[0].latitude, pins[0].longitude))
             }
         }
+        map.invalidate()
     }
 
-    private fun createCustomPinWithImage(context: Context, logoBitmap: Bitmap?): BitmapDescriptor? {
+    private fun createCustomPinWithImage(context: Context, logoBitmap: Bitmap?): Bitmap? {
         val density = context.resources.displayMetrics.density
         val width = (46 * density).toInt()
         val height = (56 * density).toInt()
@@ -297,7 +306,7 @@ class LocationsFragment : Fragment(), OnMapReadyCallback {
             drawCircularLogoOnCanvas(canvas, logoToDraw, centerX, centerY, innerCircleRadius)
         }
 
-        return BitmapDescriptorFactory.fromBitmap(bitmap)
+        return bitmap
     }
 
     private fun drawCircularLogoOnCanvas(
