@@ -57,6 +57,11 @@ class BrandInfoFragment : Fragment() {
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
+        // IMPORTANT: osmdroid configuration MUST be loaded BEFORE inflating the layout!
+        val ctx = requireContext().applicationContext
+        Configuration.getInstance().userAgentValue = "DiscountWorldApp/1.3.8"
+        Configuration.getInstance().load(ctx, ctx.getSharedPreferences("osm_prefs", Context.MODE_PRIVATE))
+
         _binding = FragmentBrandInfoBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -82,9 +87,6 @@ class BrandInfoFragment : Fragment() {
         }
 
         setupClickListeners()
-        
-        Configuration.getInstance().userAgentValue = "com.discountworld.dwapp"
-        Configuration.getInstance().load(requireContext(), requireContext().getSharedPreferences("osm_prefs", Context.MODE_PRIVATE))
         
         mapView = binding.mapInfoFragment
         mapView?.setTileSource(TileSourceFactory.MAPNIK)

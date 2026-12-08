@@ -61,15 +61,17 @@ class LocationsFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
+        // IMPORTANT: osmdroid configuration MUST be loaded BEFORE inflating the layout!
+        val ctx = requireContext().applicationContext
+        Configuration.getInstance().userAgentValue = "DiscountWorldApp/1.3.8"
+        Configuration.getInstance().load(ctx, ctx.getSharedPreferences("osm_prefs", Context.MODE_PRIVATE))
+
         _binding = FragmentLocationsBinding.inflate(inflater, container, false)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
-        Configuration.getInstance().userAgentValue = "com.discountworld.dwapp"
-        Configuration.getInstance().load(requireContext(), requireContext().getSharedPreferences("osm_prefs", Context.MODE_PRIVATE))
 
         sessionManager = SessionManager(requireContext())
         loadInitialCityAndCategories()
@@ -81,6 +83,7 @@ class LocationsFragment : Fragment() {
         }
 
         mapView = binding.map
+        // Mapnik is the default and most reliable OSM tile source
         mapView?.setTileSource(TileSourceFactory.MAPNIK)
         mapView?.setMultiTouchControls(true)
 
