@@ -69,6 +69,7 @@ class LocationsFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         Configuration.getInstance().load(requireContext(), requireContext().getSharedPreferences("osm_prefs", Context.MODE_PRIVATE))
+        Configuration.getInstance().userAgentValue = requireContext().packageName
         
         sessionManager = SessionManager(requireContext())
         loadInitialCityAndCategories()
