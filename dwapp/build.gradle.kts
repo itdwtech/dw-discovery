@@ -26,6 +26,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            consumerProguardFiles("proguard-rules.pro")
         }
     }
     packaging {
@@ -102,7 +103,7 @@ dependencies {
     implementation("com.google.protobuf:protobuf-kotlin:3.21.12")
     
     // osmdroid
-    implementation("org.osmdroid:osmdroid-android:6.1.20")
+    api("org.osmdroid:osmdroid-android:6.1.20")
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
