@@ -22,25 +22,28 @@ import com.discountworld.dwapp.utils.fixImageUrl
 import com.discountworld.dwapp.utils.loadImageWithShimmer
 import com.discountworld.dwapp.viewmodels.BrandInfoState
 import com.discountworld.dwapp.viewmodels.BrandInfoViewModel
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.OnMapReadyCallback
+import com.google.android.gms.maps.SupportMapFragment
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
+import com.google.android.gms.maps.model.MarkerOptions
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import androidx.core.content.ContextCompat
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
-import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.util.BoundingBox
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
+import com.google.android.gms.maps.model.BitmapDescriptor
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
+import com.google.android.gms.maps.model.Marker
 
-class BrandInfoFragment : Fragment() {
+class BrandInfoFragment : Fragment(), OnMapReadyCallback {
 
     private var _binding: FragmentBrandInfoBinding? = null
     private val binding get() = _binding!!
@@ -51,27 +54,12 @@ class BrandInfoFragment : Fragment() {
     private var branchesList: List<RedemptionBranch> = emptyList()
     private var vendorTitle: String = "PizzaHut"
     private var vendorLogoUrl: String = ""
-    private var mapView: MapView? = null
+    private var googleMap: GoogleMap? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        // IMPORTANT: osmdroid configuration MUST be loaded BEFORE inflating the layout!
-        val ctx = requireContext().applicationContext
-        Configuration.getInstance().userAgentValue = "DiscountWorldApp/1.3.8"
-        
-        // Prevent osmdroid from trying to write to external storage (which causes crashes on Android 10+)
-        val basePath = java.io.File(ctx.cacheDir.absolutePath, "osmdroid")
-        basePath.mkdirs()
-        Configuration.getInstance().osmdroidBasePath = basePath
-        
-        val tileCache = java.io.File(Configuration.getInstance().osmdroidBasePath.absolutePath, "tile")
-        tileCache.mkdirs()
-        Configuration.getInstance().osmdroidTileCache = tileCache
-
-        Configuration.getInstance().load(ctx, ctx.getSharedPreferences("osm_prefs", Context.MODE_PRIVATE))
-
         _binding = FragmentBrandInfoBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -98,14 +86,13 @@ class BrandInfoFragment : Fragment() {
 
         setupClickListeners()
         
-        mapView = binding.mapInfoFragment
-        mapView?.setTileSource(TileSourceFactory.MAPNIK)
-        mapView?.setMultiTouchControls(true)
+        val mapFragment = childFragmentManager.findFragmentById(R.id.mapInfoFragment) as? SupportMapFragment
+        mapFragment?.getMapAsync(this)
     }
 
     private fun updateMapVisibility(isEcommerce: Boolean) {
         val visibility = if (isEcommerce) View.GONE else View.VISIBLE
-//        binding.tvMapLabel.visibility = visibility
+        binding.tvMapLabel.visibility = visibility
         binding.cvMapCard.visibility = visibility
         binding.vDivider2.visibility = visibility
         binding.tvAddressHeader.visibility = visibility
@@ -269,25 +256,16 @@ class BrandInfoFragment : Fragment() {
         setupBranchesList(emptyList())
     }
 
-    override fun onResume() {
-        super.onResume()
-        mapView?.onResume()
-    }
-
-    override fun onPause() {
-        super.onPause()
-        mapView?.onPause()
-    }
-
     private fun setupBranchesList(branches: List<RedemptionBranch>) {
         val adapter = BrandBranchesAdapter(
             branches = branches,
             onBranchClick = { branch ->
                 if (branch.latitude != 0.0 && branch.longitude != 0.0) {
-                    mapView?.controller?.animateTo(
-                        GeoPoint(branch.latitude, branch.longitude),
-                        16.0,
-                        1000L
+                    googleMap?.animateCamera(
+                        CameraUpdateFactory.newLatLngZoom(
+                            LatLng(branch.latitude, branch.longitude),
+                            16f
+                        )
                     )
                 }
             }
@@ -302,43 +280,44 @@ class BrandInfoFragment : Fragment() {
         }
     }
 
+    override fun onMapReady(map: GoogleMap) {
+        googleMap = map
+        googleMap?.uiSettings?.isZoomControlsEnabled = true
+        showBranchesOnMap()
+    }
+
     private fun showBranchesOnMap() {
-        val map = mapView ?: return
+        val map = googleMap ?: return
         val ctx = context ?: return
-        map.overlays.removeAll { it is Marker }
+        map.clear()
 
         if (branchesList.isEmpty()) return
 
-        val defaultIconBitmap = createCustomPinWithImage(ctx, null)
-        val defaultIcon = defaultIconBitmap?.let { BitmapDrawable(ctx.resources, it) }
-        var minLat = Double.MAX_VALUE
-        var maxLat = -Double.MAX_VALUE
-        var minLon = Double.MAX_VALUE
-        var maxLon = -Double.MAX_VALUE
+        val defaultIcon = createCustomPinWithImage(ctx, null)
+        val builder = LatLngBounds.Builder()
         var hasValidLocation = false
         val markers = mutableListOf<Marker>()
 
         for (branch in branchesList) {
             if (branch.latitude != 0.0 && branch.longitude != 0.0) {
-                val position = GeoPoint(branch.latitude, branch.longitude)
+                val position = LatLng(branch.latitude, branch.longitude)
                 val title = if (branch.name.isNotEmpty()) "${vendorTitle} - ${branch.name}" else vendorTitle
 
-                val marker = Marker(map)
-                marker.position = position
-                marker.title = title
-                marker.snippet = branch.address
+                val markerOptions = MarkerOptions()
+                    .position(position)
+                    .title(title)
+                    .snippet(branch.address)
                 
                 defaultIcon?.let {
-                    marker.icon = it
+                    markerOptions.icon(it)
                 }
 
-                map.overlays.add(marker)
-                markers.add(marker)
+                val marker = map.addMarker(markerOptions)
+                if (marker != null) {
+                    markers.add(marker)
+                }
 
-                if (branch.latitude < minLat) minLat = branch.latitude
-                if (branch.latitude > maxLat) maxLat = branch.latitude
-                if (branch.longitude < minLon) minLon = branch.longitude
-                if (branch.longitude > maxLon) maxLon = branch.longitude
+                builder.include(position)
                 hasValidLocation = true
             }
         }
@@ -351,11 +330,9 @@ class BrandInfoFragment : Fragment() {
                     override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
                         val customPinWithLogo = createCustomPinWithImage(ctx, resource)
                         customPinWithLogo?.let {
-                            val drawableIcon = BitmapDrawable(ctx.resources, it)
                             for (marker in markers) {
-                                marker.icon = drawableIcon
+                                marker.setIcon(it)
                             }
-                            map.invalidate()
                         }
                     }
 
@@ -367,20 +344,19 @@ class BrandInfoFragment : Fragment() {
             try {
                 if (branchesList.size == 1) {
                     val branch = branchesList.first { it.latitude != 0.0 && it.longitude != 0.0 }
-                    map.controller.setZoom(14.0)
-                    map.controller.setCenter(GeoPoint(branch.latitude, branch.longitude))
+                    map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(branch.latitude, branch.longitude), 14f))
                 } else {
-                    val boundingBox = BoundingBox(maxLat, maxLon, minLat, minLon)
-                    map.zoomToBoundingBox(boundingBox, false)
+                    val bounds = builder.build()
+                    val padding = 100
+                    map.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, padding))
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
-        map.invalidate()
     }
 
-    private fun createCustomPinWithImage(context: Context, logoBitmap: Bitmap?): Bitmap? {
+    private fun createCustomPinWithImage(context: Context, logoBitmap: Bitmap?): BitmapDescriptor? {
         val density = context.resources.displayMetrics.density
         val width = (46 * density).toInt()
         val height = (56 * density).toInt()
@@ -446,7 +422,7 @@ class BrandInfoFragment : Fragment() {
             drawCircularLogoOnCanvas(canvas, logoToDraw, centerX, centerY, innerCircleRadius)
         }
 
-        return bitmap
+        return BitmapDescriptorFactory.fromBitmap(bitmap)
     }
 
     private fun drawCircularLogoOnCanvas(
